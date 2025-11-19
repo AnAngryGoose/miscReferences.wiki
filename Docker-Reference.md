@@ -1,6 +1,3 @@
-Docker 
-
-
 # 📦 Docker Compose Reference & Workflow Guide
 
 # **Quick Reference**
