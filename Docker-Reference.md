@@ -1,9 +1,9 @@
 Docker 
 
 
-# 📦 Docker Compose Reference & Workflow Guide
+# Docker Compose Reference & Workflow Guide
 
-## **Quick Reference**
+# **Quick Reference**
 | Action | Command |
 |---|---|
 | Initial Deploy | `docker compose up -d` | 
@@ -18,7 +18,7 @@ Docker
 
 
 
-## **1. Core Concepts and Architecture**
+# **1. Core Concepts and Architecture**
 Docker Compose is a tool for defining and running multi-container Docker applications. It uses YAML files (compose.yaml) to configure all service dependencies, networks, and volumes in a single file.
 | Term | Definition | Use Case |
 |---|---|---|
@@ -29,7 +29,7 @@ Docker Compose is a tool for defining and running multi-container Docker applica
 
 
 ## **2. Standard Workflow (The compose.yaml Lifecycle)**
-### 2.1 Creation and Launch
+## 2.1 Creation and Launch
 Always run commands from the directory containing compose.yaml file.
 
 | Action | Command | Purpose |
@@ -39,7 +39,7 @@ Always run commands from the directory containing compose.yaml file.
 | Verify Logs | `docker compose logs -f` | Displays combined real-time logs for all services in the stack. |
 | Check Health | `docker inspect [container_name]` | Provides detailed health check status and configuration data. |
 
-### 2.2 Maintenance and Updates
+## 2.2 Maintenance and Updates
 Whenever you modify the compose.yaml file or the associated .env file, use the following commands.
 | Action | Command | Purpose |
 |---|---|---|
@@ -47,14 +47,14 @@ Whenever you modify the compose.yaml file or the associated .env file, use the f
 | Force Recreate | `docker compose up -d --force-recreate` | Destroys and rebuilds containers, useful for loading new environment variables (.env) or troubleshooting deep issues. Best practice after changing .env files. |
 | Update Images | `docker compose pull` | Downloads the latest image for all services defined in the file. |
 
-### 2.3 Stop and Removal
+## 2.3 Stop and Removal
 | Action | Command | Purpose |
 |---|---|---|
 | Stop Stack | `docker compose stop` | Stops all running containers in the stack but keeps them defined (State: Exited). |
 | Clean Shutdown | `docker compose down` | Stops containers, removes containers, and removes the stack's default network. Crucially, it preserves Named Volumes and Bind Mounts. |
 | Full Removal | `docker compose down -v` | Stops, removes containers, network, AND all Named Volumes defined in the file. (DATA DESTRUCTIVE—USE WITH CAUTION) |
-## **3. Configuration Best Practices**
-### 3.1 Environment Variables
+# **3. Configuration Best Practices**
+## 3.1 Environment Variables
 Use the env_file directive to load secrets from a separate file (.env) which is safely ignored by Git.
 ``` services:
   app:
@@ -66,7 +66,7 @@ Use the env_file directive to load secrets from a separate file (.env) which is 
       - DB_PASS=${MYSQL_PASSWORD} 
 ```
 
-### 3.2 Permissions (PUID/PGID)
+## 3.2 Permissions (PUID/PGID)
 The best practice for applications writing data to the host (volumes) is to specify the user ID (PUID) and group ID (PGID) to avoid permission denied errors.
 ```
 services:
@@ -77,7 +77,7 @@ services:
       - PGID=1000
 ```
 
-### 3.3 Networking (Service-to-Service Communication)
+## 3.3 Networking (Service-to-Service Communication)
 Services within the same compose.yaml file can communicate with each other using their service name (the key name).
  * Example: In the block below, the app container can reach the database using the hostname db.
 <!-- end list -->
@@ -93,12 +93,102 @@ services:
     image: mariadb:latest
     # ...
 ```
+## 3.4 Volumes
 
-That's a great reference for Docker Compose essentials\! To make it even more robust for production use and advanced local development, here is some information on **Restart Policies** and advanced **Dependency Control** and **Logging**.
 
-## **4\. Operational Resilience & Control**
+### Named Volumes vs. Bind Mounts: 
 
-### 4.1 Container Restart Policies (Crucial for Reliability)
+The core distinction between storage types comes down to **management** and **access**.
+
+  * **<u>Named Volumes:</u>** For persistent, application-controlled data (e.g., databases) you access via the container's UI. **Docker manages the location.**
+
+  * **<u>Bind Mounts:</u>** For configuration files, code, or assets you need to **manually edit** on the host. **You manage the location.**
+
+### 1\. Named Volume Example: Portainer (Docker-Managed Data)
+
+**Portainer** needs a persistent place to store its internal database, user data, and configurations. This data is **critical**, but you don't typically need to browse or edit these files manually on your host.
+
+| Component | Host Side (Named Volume) | Container Side (Internal Path) |
+| :--- | :--- | :--- |
+| **Storage Type** | **`portainer_data`** | `/data` |
+
+### `compose.yaml` Snippet for Portainer
+
+```yaml
+services:
+  portainer:
+    image: portainer/portainer-ce:latest
+    container_name: portainer
+    ports:
+      - "9000:9000"
+    volumes:
+      # Named Volume: Docker manages 'portainer_data' volume persistence
+      - portainer_data:/data 
+      # Bind Mount: Required to give Portainer access to Docker on the host
+      - /var/run/docker.sock:/var/run/docker.sock:ro 
+    restart: unless-stopped
+
+# Volume Definition: Defines the volume to be managed by Docker
+volumes:
+  portainer_data:
+```
+
+### Why a Named Volume is Used (`portainer_data:/data`)
+
+  * **Data Integrity:** The data in `/data` is the entire state of Portainer. It is **safer** to let Docker manage where and how this data is stored and ensure consistency.
+  * **Non-Config Data:** The files (database, user settings) are binary or internal, not meant to be manually edited by the host user.
+  * **Portability:** This configuration works the same on any OS running Docker without worrying about specific host paths.
+
+-----
+
+## 2\. Bind Mount Example: Homepage (Host-Managed Configuration)
+
+**Homepage** (or any application with YAML/INI configs) needs access to files that you will **frequently modify, edit, and back up** directly from your host machine.
+
+| Component | Host Side (Bind Mount) | Container Side (Internal Path) |
+| :--- | :--- | :--- |
+| **Storage Type** | **`./homepage/config`** (Relative Path) | `/app/config` |
+
+### `compose.yaml` Snippet for Homepage
+
+```yaml
+services:
+  homepage:
+    image: ghcr.io/gethomepage/homepage:latest
+    container_name: homepage
+    ports:
+      - "3000:3000"
+    volumes:
+      # Bind Mount: The local host directory is linked directly into the container
+      - ./homepage/config:/app/config 
+      # Bind Mount: Access to the Docker socket for seeing other containers
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    restart: unless-stopped
+```
+
+### Why Bind Mounts are Used (`./homepage/config:/app/config`)
+
+  * **Host Editability (Real-time Sync):** If you edit a YAML config file in the `./homepage/config` directory on your host, the running container instantly reflects that change. This is essential for configuration and development.
+  * **Easy Backup & Versioning:** The configuration files are easily accessible for manual backup, sync, or committed to a Git repository directly from the host.
+  * **Specific Control:** You choose the exact location on your host where these important config files reside.
+
+-----
+
+## 💡 Summary: The Storage Syntax
+
+The syntax used in `volumes:` directly indicates the storage type and the management responsibility.
+
+| Syntax | Storage Type | Host Path (Left Side) | Management Responsibility |
+| :--- | :--- | :--- | :--- |
+| `name:/path/in/container` | **Named Volume** | An identifier (name) defined in the `volumes:` block. | **Docker** (Recommended for application data) |
+| `host-path:/path/in/container` | **Bind Mount** | A specific directory path (`./`, `/home/user/`, etc.) on the host. | **Host User** (Recommended for configuration/code) |
+
+
+
+
+# **4\. Operational Resilience & Control**
+
+## 4.1 Container Restart Policies (Crucial for Reliability)
 
 The `restart` policy dictates how a container behaves when it stops, either due to an internal error or a host reboot. **For nearly all production services, you should set a restart policy.**
 
@@ -125,7 +215,7 @@ services:
 
 -----
 
-### 4.2 Advanced Dependency Control with Healthchecks
+## 4.2 Advanced Dependency Control with Healthchecks
 
 While `depends_on` ensures services start in order, it doesn't wait for a service to be truly **ready** (e.g., a database is listening for connections). For this, combine `healthcheck` and the expanded `depends_on` condition.
 
@@ -190,7 +280,7 @@ services:
 
 That sounds like a great idea\! Here is a comprehensive `compose.yaml` example using the best practices discussed, including restart policies, environment variables, and advanced healthcheck dependencies.
 
-## 🛠️ Docker Compose Stack Example (Web App + Database)
+## Docker Compose Stack Example (Web App + Database)
 
 This example defines a simple three-tier stack:
 
@@ -219,7 +309,7 @@ PGID=1000
 
 -----
 
-### **2. The `compose.yaml` File**
+## **2. The `compose.yaml` File**
 
 ```yaml
 version: '3.8'
@@ -296,7 +386,7 @@ volumes:
 
 -----
 
-### **3. Summary**
+## **3. Summary**
 
 1.  **Deployment:** Run **`docker compose up -d`** for initial deployment.
 2.  **Configuration Change:** If you change the `compose.yaml` (e.g., adding a volume or port), run **`docker compose up -d`**.
