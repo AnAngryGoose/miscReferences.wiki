@@ -1,7 +1,8 @@
 # **Git Reference**
 
-https://git-scm.com/book/en/v2 
-Cheat Sheet: Common Commands
+#### **[Git Ref Book ](https://git-scm.com/book/en/v2)** 
+
+# **Quick Reference**
 | Action | Command |
 |---|---|
 | Check changes | ``git status`` |
