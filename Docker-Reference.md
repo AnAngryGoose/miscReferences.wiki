@@ -3,7 +3,7 @@ Docker
 
 # 📦 Docker Compose Reference & Workflow Guide
 
-## **Quick Reference **
+## **Quick Reference**
 | Action | Command |
 |---|---|
 | Initial Deploy | `docker compose up -d` | 
