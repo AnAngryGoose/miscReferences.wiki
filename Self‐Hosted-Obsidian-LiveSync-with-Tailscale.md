@@ -1,7 +1,3 @@
-Here is the updated, comprehensive technical summary formatted for Git/Markdown. It includes the specific wizard workflows for initial setup versus adding clients.
-
------
-
 # Self-Hosted Obsidian LiveSync with Tailscale
 
 This setup provides a self-hosted synchronization backend for Obsidian using CouchDB. It is configured to run behind Tailscale for secure remote access without exposing ports to the public internet. 
